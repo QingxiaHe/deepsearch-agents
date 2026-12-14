@@ -36,14 +36,6 @@ def create_knowledge_base(knowledge_base_name, description):
     print(f"创建知识库成功：{ds},{ds.id}")
 
 
-if __name__ == "__main__":
-    # 本地调试入口：实际使用时换成“电商行业”“金融行业”等有语义的名称和描述
-    create_knowledge_base(
-        "乌萨奇的知识库",
-        "乌萨奇，到！！",
-    )
-
-
 def upload_file_to_knowledge_base(kb_id, file_paths):
     """
     向指定知识库上传一个或多个本地文件
@@ -70,3 +62,14 @@ def upload_file_to_knowledge_base(kb_id, file_paths):
 
     # 上传完成后，RAGFlow 侧还要执行解析流程，解析成功后才能被 Chat 检索
     dataset.upload_documents(document_list)
+
+
+if __name__ == "__main__":
+    # 本地调试入口：实际使用时换成“电商行业”“金融行业”等有语义的名称和描述
+    # create_knowledge_base(
+    #     "乌萨奇的知识库",
+    #     "乌萨奇，到！！",
+    # )
+
+    upload_file_to_knowledge_base(kb_id="c5767164f47e11f1948c89864d5e90cc",
+                                  file_paths=[r"E:\Work\资料\成人高血压食养指南（2023版）.pdf"])

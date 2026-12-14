@@ -219,7 +219,7 @@ if __name__ == "__main__":
     print(
         execute_sql_query.invoke(
             {
-                "query": "SELECT * FROM `drugs` dgs join sales_records srd on dgs.drug_id = srd.drug_id"
+                "query": "SELECT COUNT(*) FROM `ts_recipe` r join ts_recipe_ingredient ri on r.id = ri.recipe_id"
             }
         )
     )
