@@ -29,6 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from app.agent.brains import DEFAULT_BRAIN, BRAIN_IDS, list_brains
 from app.agent.main_agent import run_deep_agent
 from app.api.monitor import manager
 
@@ -50,7 +51,7 @@ async def lifespan(_app: FastAPI):
 current_dir = Path(__file__).resolve().parent
 project_root = current_dir.parent
 
-app = FastAPI(title="DeepAgents API", lifespan=lifespan)
+app = FastAPI(title="Business Brains API", lifespan=lifespan)
 
 # 保存 thread_id -> 后台 Agent 任务，用于同一会话任务替换和主动取消
 active_tasks: dict[str, asyncio.Task] = {}
@@ -78,6 +79,14 @@ class TaskRequest(BaseModel):
 
     query: str
     thread_id: str = None
+    # 业务大脑标识：kitchcore（厨枢）或 nutrimind（膳思），未指定时使用默认大脑
+    brain: str = DEFAULT_BRAIN
+
+
+@app.get("/api/brains")
+async def get_brains():
+    """返回平台下可用的业务大脑列表，供前端渲染产品入口"""
+    return {"brains": list_brains()}
 
 
 def _forget_task(thread_id: str, task: asyncio.Task) -> None:
@@ -100,6 +109,12 @@ async def run_task(request: TaskRequest):
     答案都会由 monitor 通过 `/ws/{thread_id}` 推送给同一会话的前端。
     """
     thread_id = request.thread_id or str(uuid.uuid4())
+    brain = request.brain or DEFAULT_BRAIN
+    if brain not in BRAIN_IDS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"未知的业务大脑: {brain}，可选值: {', '.join(BRAIN_IDS)}",
+        )
 
     # 同一个 thread_id 只保留一个活跃任务，新任务会先取消旧任务，避免并发写同一会话目录
     old_task = active_tasks.get(thread_id)
@@ -107,7 +122,7 @@ async def run_task(request: TaskRequest):
         old_task.cancel()
 
     # create_task 把长耗时 Agent 执行交给事件循环，接口本身不用等待最终结果
-    task = asyncio.create_task(run_deep_agent(request.query, thread_id))
+    task = asyncio.create_task(run_deep_agent(request.query, thread_id, brain))
     active_tasks[thread_id] = task
     task.add_done_callback(lambda finished_task: _forget_task(thread_id, finished_task))
 
@@ -292,4 +307,5 @@ async def websocket_endpoint(websocket: WebSocket, thread_id: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run("api.server:app", host="0.0.0.0", port=8002, reload=True)
+    # 当前模块路径为 app.api.server，使用 --reload 时需传入完整模块路径
+    uvicorn.run("app.api.server:app", host="0.0.0.0", port=8002, reload=True)

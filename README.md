@@ -147,16 +147,18 @@
 deepsearch-agents/
 ├── app/
 │   ├── agent/
-│   │   ├── subagents/              # 网络搜索、数据库查询、RAGFlow 三个子智能体
+│   │   ├── brains/                 # 厨枢 KitchCore、膳思 NutriMind 双主智能体组装与注册
+│   │   ├── subagents/              # 网络搜索、数据库查询、RAGFlow 三个通用子智能体构建器
 │   │   ├── llm.py                  # OpenAI 兼容模型初始化
-│   │   ├── main_agent.py           # 主智能体组装与 run_deep_agent 执行入口
-│   │   └── prompts.py              # 读取 app/prompt/prompts.yml
+│   │   ├── main_agent.py           # run_deep_agent 按 brain 选择主智能体执行
+│   │   └── prompts.py              # 按 brain 读取 app/prompt/{brain}.yml
 │   ├── api/
 │   │   ├── context.py              # ContextVar 保存 thread_id 和 session_dir
 │   │   ├── monitor.py              # 工具调用、助手调用、结果和异常事件推送
 │   │   └── server.py               # FastAPI 任务、上传、文件、下载、WebSocket 接口
 │   ├── prompt/
-│   │   └── prompts.yml             # 主智能体和子智能体提示词配置
+│   │   ├── kitchcore.yml           # 厨枢（经营端业务大脑）提示词配置
+│   │   └── nutrimind.yml           # 膳思（C 端膳食业务大脑）提示词配置
 │   ├── ragflow/                    # RAGFlow 配置和基础调用示例
 │   ├── tools/                      # Tavily、MySQL、RAGFlow、文件读取、Markdown、PDF 工具
 │   ├── utils/                      # 路径解析、Markdown/PDF 底层转换等普通 Python 工具

@@ -14,6 +14,13 @@ import { ChatComposer } from "./components/ChatComposer";
 import { ConversationThread } from "./components/ConversationThread";
 import type { ChatTurn } from "./components/ConversationThread";
 import { API_BASE_URL, WS_BASE_URL } from "./lib/config";
+import {
+  BRAIN_BRANDS,
+  BRAIN_LIST,
+  getStoredBrain,
+  storeBrain
+} from "./lib/brains";
+import type { BrainId } from "./lib/brains";
 import { useDeepAgentSession } from "./hooks/useDeepAgentSession";
 import type { ConnectionState, UploadedItem } from "./types";
 
@@ -41,11 +48,17 @@ function createTurn(content: string): ChatTurn {
 
 export default function App() {
   const { message } = AntApp.useApp();
+  const [brainId, setBrainId] = useState<BrainId>(getStoredBrain);
   const [query, setQuery] = useState("");
   const [stagedItems, setStagedItems] = useState<UploadedItem[]>([]);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const streamRef = useRef<HTMLElement | null>(null);
   const session = useDeepAgentSession();
+  const brand = BRAIN_BRANDS[brainId];
+
+  useEffect(() => {
+    document.title = `${brand.name} ${brand.code} · ${brand.role}`;
+  }, [brand]);
 
   useEffect(() => {
     setTurns((previous) => {
@@ -80,10 +93,32 @@ export default function App() {
     });
   }, [turns]);
 
+  function handleNewSession() {
+    session.resetSession();
+    setTurns([]);
+    setQuery("");
+    setStagedItems([]);
+  }
+
+  function handleBrainChange(nextBrain: BrainId) {
+    if (nextBrain === brainId) {
+      return;
+    }
+    if (session.isRunning) {
+      message.warning("请等待当前任务完成或取消后再切换业务大脑");
+      return;
+    }
+
+    storeBrain(nextBrain);
+    setBrainId(nextBrain);
+    handleNewSession();
+    message.success(`已切换到 ${BRAIN_BRANDS[nextBrain].name} ${BRAIN_BRANDS[nextBrain].code}`);
+  }
+
   async function handleSubmit() {
     const cleanQuery = query.trim();
     if (!cleanQuery) {
-      message.warning("请输入研搜任务");
+      message.warning("请输入任务内容");
       return;
     }
 
@@ -92,7 +127,7 @@ export default function App() {
     setQuery("");
 
     try {
-      await session.submitTask(cleanQuery);
+      await session.submitTask(cleanQuery, brainId);
       message.success("任务已启动，执行过程会显示在对话中");
     } catch (error) {
       setTurns((previous) =>
@@ -129,26 +164,47 @@ export default function App() {
     }
   }
 
-  function handleNewSession() {
-    session.resetSession();
-    setTurns([]);
-    setQuery("");
-    setStagedItems([]);
-  }
-
   const online = session.connectionState === "connected";
 
   return (
     <div className="chat-app-shell min-h-dvh">
       <aside className="chat-sidebar" aria-label="会话信息">
         <div className="sidebar-brand">
-          <span className="panel-kicker">DEEPSEARCH</span>
-          <h1>深度研搜</h1>
-          <p>对话式多智能体研究台</p>
+          <span className="panel-kicker">{brand.kicker}</span>
+          <h1>{brand.name}</h1>
+          <p>
+            {brand.code} · {brand.role}
+          </p>
+        </div>
+
+        <div className="sidebar-section" role="tablist" aria-label="业务大脑切换">
+          <span className="sidebar-label">业务大脑</span>
+          <div className="brain-switcher">
+            {BRAIN_LIST.map((item) => {
+              const active = item.id === brainId;
+              return (
+                <button
+                  aria-selected={active}
+                  className={`brain-option ${active ? "brain-option--active" : ""}`}
+                  disabled={session.isRunning && !active}
+                  key={item.id}
+                  onClick={() => handleBrainChange(item.id)}
+                  role="tab"
+                  type="button"
+                >
+                  <strong>
+                    {item.name}
+                    <em>{item.code}</em>
+                  </strong>
+                  <span>{item.role}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <Button className="new-chat-button" block onClick={handleNewSession}>
-          新建研搜
+          {brand.newSessionLabel}
         </Button>
 
         <div className="sidebar-section">
@@ -209,12 +265,12 @@ export default function App() {
       <main className="chat-main">
         <header className="chat-topbar">
           <div>
-            <span className="panel-kicker">CHAT WORKSPACE</span>
-            <h2>深度研搜对话</h2>
+            <span className="panel-kicker">{brand.workspaceKicker}</span>
+            <h2>{brand.title}</h2>
           </div>
           <div className={`run-indicator ${session.isRunning ? "run-indicator--live" : ""}`}>
             {session.isRunning ? <BranchesOutlined aria-hidden /> : <CheckCircleOutlined aria-hidden />}
-            {session.isRunning ? "研搜中" : "待命"}
+            {session.isRunning ? brand.runLabel : brand.idleLabel}
           </div>
         </header>
 
@@ -229,6 +285,7 @@ export default function App() {
 
         <section className="chat-stream-panel" ref={streamRef}>
           <ConversationThread
+            brand={brand}
             onUseExample={setQuery}
             turns={turns}
           />
@@ -244,6 +301,7 @@ export default function App() {
           onStagedItemsChange={setStagedItems}
           onSubmit={handleSubmit}
           onUpload={handleUpload}
+          placeholder={brand.composerPlaceholder}
           query={query}
           stagedItems={stagedItems}
           uploadedItems={session.uploadedItems}

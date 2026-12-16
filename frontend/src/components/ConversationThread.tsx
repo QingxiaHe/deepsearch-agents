@@ -10,12 +10,15 @@ import {
   FilePdfOutlined,
   FileSearchOutlined,
   FileTextOutlined,
+  PieChartOutlined,
+  ScheduleOutlined,
   StopOutlined,
   ToolOutlined,
 } from "@ant-design/icons";
 import { Button, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { getDownloadUrl } from "../lib/api";
+import type { BrainBrand, ExampleIcon } from "../lib/brains";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import type { MonitorMessage, OutputFile } from "../types";
 
@@ -30,47 +33,32 @@ export interface ChatTurn {
 }
 
 interface ConversationThreadProps {
+  brand: BrainBrand;
   onUseExample: (prompt: string) => void;
   turns: ChatTurn[];
 }
 
-const TASK_EXAMPLES = [
-  {
-    tool: "网络搜索工具",
-    title: "联网趋势研判",
-    prompt:
-      "请使用网络搜索工具，检索 2026 年跨境电商 AI 客服趋势，列出 5 条关键变化，并附上来源链接。",
-    icon: <CloudServerOutlined aria-hidden />,
-  },
-  {
-    tool: "数据库查询工具",
-    title: "药品库存排查",
-    prompt:
-      "请请使用数据库查询工具，查询库存大于 100 的药品，按库存量升序列出药品名称、批次号、仓库位置和过期日期。",
-    icon: <DatabaseOutlined aria-hidden />,
-  },
-  {
-    tool: "RAGFlow 知识库",
-    title: "内部文档问答",
-    prompt:
-      "请使用 RAGFlow 助手，查询公司内部白皮书中关于品类策略的内容，并整理成三条可执行建议。",
-    icon: <FileSearchOutlined aria-hidden />,
-  },
-  {
-    tool: "文件读取工具",
-    title: "上传文件分析",
-    prompt:
-      "请使用文件读取工具，读取我上传的文件，提炼核心观点、风险点和待补充信息，并给出下一步分析计划。",
-    icon: <FileTextOutlined aria-hidden />,
-  },
-  {
-    tool: "Markdown/PDF 工具",
-    title: "生成交付报告",
-    prompt:
-      "请使用 Markdown 文档生成工具和 Markdown 转 PDF 工具，基于本次调研结果生成一份 Markdown 报告，并转换成 PDF 保存到当前工作目录。",
-    icon: <FileMarkdownOutlined aria-hidden />,
-  },
-];
+function ExampleIcon({ icon }: { icon: ExampleIcon }) {
+  if (icon === "db") {
+    return <DatabaseOutlined aria-hidden />;
+  }
+  if (icon === "kb") {
+    return <FileSearchOutlined aria-hidden />;
+  }
+  if (icon === "plan") {
+    return <ScheduleOutlined aria-hidden />;
+  }
+  if (icon === "analysis") {
+    return <PieChartOutlined aria-hidden />;
+  }
+  if (icon === "file") {
+    return <FileTextOutlined aria-hidden />;
+  }
+  if (icon === "report") {
+    return <FileMarkdownOutlined aria-hidden />;
+  }
+  return <CloudServerOutlined aria-hidden />;
+}
 
 function formatTime(value: string): string {
   const date = new Date(value);
@@ -263,7 +251,13 @@ function ArtifactShelf({ files }: { files: OutputFile[] }) {
   );
 }
 
-function ThinkingLoader({ durationLabel }: { durationLabel: string }) {
+function ThinkingLoader({
+  durationLabel,
+  loaderLabel,
+}: {
+  durationLabel: string;
+  loaderLabel: string;
+}) {
   return (
     <div
       className="thinking-loader"
@@ -272,7 +266,7 @@ function ThinkingLoader({ durationLabel }: { durationLabel: string }) {
     >
       <div className="loader-status">
         <span className="loader-pulse" aria-hidden />
-        <strong>正在研搜</strong>
+        <strong>{loaderLabel}</strong>
         <span className="loader-duration">已思考 {durationLabel}</span>
         <span className="loader-dots" aria-hidden>
           <i />
@@ -291,12 +285,15 @@ function ThinkingLoader({ durationLabel }: { durationLabel: string }) {
 }
 
 function AssistantMessage({
+  brand,
   events,
   files,
   isRunning,
   result,
   timestamp,
-}: Pick<ChatTurn, "events" | "files" | "isRunning" | "result" | "timestamp">) {
+}: Pick<ChatTurn, "events" | "files" | "isRunning" | "result" | "timestamp"> & {
+  brand: BrainBrand;
+}) {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -322,7 +319,7 @@ function AssistantMessage({
       <div className="message-avatar">AI</div>
       <div className="message-bubble">
         <div className="message-meta">
-          <span>DeepSearch Agents</span>
+          <span>{brand.assistantLabel}</span>
           <time>{syncLabel}</time>
         </div>
 
@@ -333,7 +330,7 @@ function AssistantMessage({
           <summary>
             <span>
               <BranchesOutlined aria-hidden />
-              深度研搜过程
+              {brand.thinkingLabel}
             </span>
             <strong>{events.length}</strong>
           </summary>
@@ -347,7 +344,10 @@ function AssistantMessage({
         ) : (
           <div className="assistant-answer assistant-answer--pending">
             {isRunning ? (
-              <ThinkingLoader durationLabel={durationLabel} />
+              <ThinkingLoader
+                durationLabel={durationLabel}
+                loaderLabel={brand.loaderLabel}
+              />
             ) : (
               "任务完成后会在这里显示最终回复。"
             )}
@@ -373,6 +373,7 @@ function AssistantMessage({
 }
 
 export function ConversationThread({
+  brand,
   onUseExample,
   turns,
 }: ConversationThreadProps) {
@@ -381,22 +382,26 @@ export function ConversationThread({
       <div className="conversation-empty">
         <div className="empty-examples">
           <div className="empty-examples-copy">
-            <span className="panel-kicker">TASK EXAMPLES</span>
-            <h3>选择一个工具任务开始</h3>
+            <span className="panel-kicker">{brand.kicker} EXAMPLES</span>
+            <h3>选择一个任务开始</h3>
             <p>
+              {brand.scope}
+              <br />
               每个示例会触发不同工具路径，执行轨迹和输出文件会直接出现在对话里。
             </p>
           </div>
 
-          <div className="example-grid" aria-label="研搜任务示例">
-            {TASK_EXAMPLES.map((example) => (
+          <div className="example-grid" aria-label={`${brand.name}任务示例`}>
+            {brand.examples.map((example) => (
               <button
                 className="example-card"
                 key={example.tool}
                 onClick={() => onUseExample(example.prompt)}
                 type="button"
               >
-                <span className="example-icon">{example.icon}</span>
+                <span className="example-icon">
+                  <ExampleIcon icon={example.icon} />
+                </span>
                 <span className="example-copy">
                   <span>{example.tool}</span>
                   <strong>{example.title}</strong>
@@ -426,6 +431,7 @@ export function ConversationThread({
             </div>
           </article>
           <AssistantMessage
+            brand={brand}
             events={turn.events}
             files={turn.files}
             isRunning={turn.isRunning}

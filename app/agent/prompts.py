@@ -1,14 +1,27 @@
 """
 提示词配置加载模块
 
-负责读取 app/prompt/prompts.yml 中的主智能体和子智能体配置
-后续组装 DeepAgent 时，可以直接复用 main_agent_content 和 sub_agents_content
+每个业务大脑对应 app/prompt/ 下的一份 YAML 配置：
+- kitchcore.yml：厨枢 KitchCore（经营端业务大脑）
+- nutrimind.yml：膳思 NutriMind（C 端膳食业务大脑）
+
+主智能体和子智能体分别读取其中的 main_agent / sub_agents 配置。
 """
 
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+# 当前文件位于 app/agent/prompts.py，parents[1] 即 app 目录
+app_root_path = Path(__file__).parents[1]
+prompt_dir_path = app_root_path / "prompt"
+
+# 目前支持的业务大脑标识，与 app/prompt/{brain}.yml 文件名一致
+BRAIN_PROMPT_FILES = {
+    "kitchcore": "kitchcore.yml",
+    "nutrimind": "nutrimind.yml",
+}
 
 
 def load_yaml(file_path: Path) -> dict[str, Any]:
@@ -23,16 +36,25 @@ def load_yaml(file_path: Path) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
-# 当前文件位于 app/agent/prompts.py，parents[1] 即 app 目录
-app_root_path = Path(__file__).parents[1]
-yaml_file_path = app_root_path / "prompt" / "prompts.yml"
+def load_brain_prompts(brain: str) -> dict[str, Any]:
+    """
+    按业务大脑标识加载对应提示词配置
 
-prompt_yaml_content = load_yaml(yaml_file_path)
+    :param brain: 业务大脑标识，例如 kitchcore / nutrimind
+    :return: 包含 main_agent 与 sub_agents 的配置字典
+    """
+    file_name = BRAIN_PROMPT_FILES.get(brain)
+    if not file_name:
+        raise ValueError(f"未注册的业务大脑: {brain}")
 
-# 主智能体提示词配置
-main_agent_content = prompt_yaml_content["main_agent"]
+    return load_yaml(prompt_dir_path / file_name)
 
-# 子智能体配置集合，包含 name、description 和 system_prompt
-sub_agents_content = prompt_yaml_content["sub_agents"]
 
-print(sub_agents_content)
+def load_main_agent_config(brain: str) -> dict[str, Any]:
+    """读取指定业务大脑的主智能体配置（name/code/system_prompt）"""
+    return load_brain_prompts(brain)["main_agent"]
+
+
+def load_sub_agents_config(brain: str) -> dict[str, Any]:
+    """读取指定业务大脑的子智能体配置集合"""
+    return load_brain_prompts(brain)["sub_agents"]
