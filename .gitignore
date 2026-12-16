@@ -24,6 +24,8 @@ frontend/.vite/
 venv/
 env/
 .env
+.env.local
+frontend/.env.local
 __pycache__/
 *.py[cod]
 *$py.class
