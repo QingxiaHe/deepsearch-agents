@@ -4,6 +4,8 @@ FastAPI 接口层与项目闭环入口
 负责承接前端的任务提交、任务取消、文件上传/下载、输出文件列表查询和
 WebSocket 长连接。HTTP 接口只做轻量调度，真正的 DeepAgents 执行放到后台
 任务中；执行进度、工具调用和最终结果由 monitor 按 thread_id 推送给前端。
+
+启动服务：uvicorn app.api.server:app --host 0.0.0.0 --port 8002 --reload
 """
 
 import asyncio
@@ -290,4 +292,4 @@ async def websocket_endpoint(websocket: WebSocket, thread_id: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run("api.server:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("api.server:app", host="0.0.0.0", port=8002, reload=True)
